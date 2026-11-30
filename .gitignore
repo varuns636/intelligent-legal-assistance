@@ -1,0 +1,15 @@
+# Installed packages and build output (can be recreated with npm install / npm run build)
+node_modules/
+dist/
+
+# macOS / editor files
+.DS_Store
+.vscode/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Word lock files
+~$*

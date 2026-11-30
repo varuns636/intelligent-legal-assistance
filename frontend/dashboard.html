@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>   <!-- filled by renderLayout() -->
+    <div class="main">
+      <header class="topbar" id="topbar"></header>  <!-- filled by renderLayout() -->
+
+      <main class="content">
+        <!-- Welcome banner -->
+        <section class="welcome">
+          <h1 id="welcome-title">Welcome</h1>
+          <p>Here is an overview of your cases, documents and hearings.</p>
+        </section>
+
+        <!-- Four numbers -->
+        <section class="grid grid-4" style="margin-bottom: 20px;">
+          <div class="card stat-card">
+            <span class="stat-label">Total cases</span>
+            <span class="stat-value" id="total-cases">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Active cases</span>
+            <span class="stat-value" id="active-cases">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Documents uploaded</span>
+            <span class="stat-value" id="total-documents">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Next hearing</span>
+            <span class="stat-value small-value" id="next-hearing-short">—</span>
+          </div>
+        </section>
+
+        <section class="grid grid-3" style="margin-bottom: 20px;">
+          <!-- Status of every case -->
+          <div class="card span-2">
+            <div class="card-header">
+              <div>
+                <h2>Current case status</h2>
+                <p>Click a case to open it in Case Tracking</p>
+              </div>
+              <a href="cases.html" class="btn btn-light btn-small">View all</a>
+            </div>
+            <div id="case-status-list"></div>
+          </div>
+
+          <!-- Next hearing in detail -->
+          <div class="card">
+            <div class="card-header"><h2>Upcoming hearing</h2></div>
+            <div id="next-hearing"></div>
+          </div>
+        </section>
+
+        <!-- Recent documents -->
+        <section class="card" style="margin-bottom: 20px;">
+          <div class="card-header">
+            <h2>Recently uploaded documents</h2>
+            <a href="documents.html" class="btn btn-light btn-small">Upload</a>
+          </div>
+          <div id="recent-documents"></div>
+        </section>
+
+        <!-- Quick links to the four modules -->
+        <h2 style="margin-bottom: 12px;">Project modules</h2>
+        <section class="grid grid-4">
+          <a href="documents.html" class="card module-card">
+            <div class="module-number">MODULE 1</div>
+            <h3>Document Upload</h3>
+            <p class="muted small">Upload your FIR and supporting PDFs.</p>
+          </a>
+          <a href="explanation.html" class="card module-card">
+            <div class="module-number">MODULE 2</div>
+            <h3>AI Explanation</h3>
+            <p class="muted small">Ask questions about your documents.</p>
+          </a>
+          <a href="lawyers.html" class="card module-card">
+            <div class="module-number">MODULE 3</div>
+            <h3>Lawyer Recommendation</h3>
+            <p class="muted small">Find lawyers that suit your case.</p>
+          </a>
+          <a href="cases.html" class="card module-card">
+            <div class="module-number">MODULE 4</div>
+            <h3>Case Tracking</h3>
+            <p class="muted small">Status, hearings and progress updates.</p>
+          </a>
+        </section>
+      </main>
+
+      <footer class="footer" id="footer"></footer>   <!-- filled by renderLayout() -->
+    </div>
+  </div>
+
+  <!-- Order matters: data first, then helpers, then this page's code -->
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Explanation – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="content">
+        <div class="page-header">
+          <h1>AI Explanation</h1>
+          <p>Ask questions about your uploaded documents and get answers in simple language, with the sources used.</p>
+        </div>
+
+        <div class="notice notice-warning">
+          ⚠ Demonstration: answers are pre-written sample responses, not a live AI model. The real AI explanation
+          (Gemma via Ollama) will work once the backend is connected. This is general information, not legal advice.
+        </div>
+
+        <div class="card chat-card">
+          <!-- Choose which document to ask about -->
+          <div class="chat-top">
+            <label for="document-select">Document</label>
+            <select id="document-select" onchange="changeDocument()"></select>
+          </div>
+
+          <!-- Messages appear here -->
+          <div class="chat-messages" id="chat-messages"></div>
+
+          <!-- Question box -->
+          <form class="chat-form" id="chat-form">
+            <input id="question-input" type="text" placeholder="Ask a question about this document…" autocomplete="off">
+            <button type="submit" class="btn btn-primary" id="ask-button">Ask</button>
+          </form>
+        </div>
+      </main>
+
+      <footer class="footer" id="footer"></footer>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/explanation.js"></script>
+</body>
+</html>

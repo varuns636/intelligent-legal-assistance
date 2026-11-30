@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document Upload – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="content">
+        <div class="page-header">
+          <h1>Document Upload</h1>
+          <p>Upload your FIR and supporting documents as PDF files and see the important details found in them.</p>
+        </div>
+
+        <div class="grid grid-3">
+          <!-- LEFT: upload form + list of documents -->
+          <div class="stack">
+            <div class="card">
+              <h2>Upload a document</h2>
+              <p class="muted small" style="margin-bottom: 14px;">Your file stays in this browser. Nothing is sent to a server in this demo.</p>
+
+              <div class="field">
+                <label for="category">Type of document</label>
+                <select id="category">
+                  <option value="FIR">FIR (First Information Report)</option>
+                  <option value="Supporting document">Supporting document (bill, certificate…)</option>
+                </select>
+              </div>
+
+              <!-- Drag-and-drop box -->
+              <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon">📄</div>
+                <p style="font-weight: 600; margin-top: 6px;">Drag and drop a PDF here</p>
+                <p class="muted small">PDF only · up to 10 MB</p>
+                <button class="btn btn-light btn-small" style="margin-top: 12px;" onclick="openFilePicker()">Browse files</button>
+                <!-- Hidden file input, opened by the "Browse files" button -->
+                <input type="file" id="file-input" accept=".pdf,application/pdf" class="hidden">
+              </div>
+
+              <!-- Shown after a file is chosen -->
+              <div class="chosen-file hidden" id="chosen-file">
+                <span id="chosen-file-name"></span>
+                <button class="btn btn-light btn-small" onclick="clearChosenFile()">Remove</button>
+              </div>
+
+              <p class="error-text" id="upload-error"></p>
+              <button class="btn btn-primary btn-full" id="upload-button" style="margin-top: 14px;" onclick="uploadDocument()" disabled>
+                Upload and extract details
+              </button>
+            </div>
+
+            <div class="card">
+              <h2 id="document-count">Uploaded documents</h2>
+              <div id="document-list" style="margin-top: 14px;"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT: details of the selected document -->
+          <div class="span-2" id="details-area">
+            <div class="card"><p class="empty">Upload a document or choose one from the list to see its details.</p></div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer" id="footer"></footer>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/documents.js"></script>
+</body>
+</html>

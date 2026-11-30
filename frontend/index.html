@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="login-page">
+
+    <!-- Left side: project name and the four modules -->
+    <section class="login-side">
+      <div class="logo" style="padding: 0; border: none;">
+        <div class="logo-icon">⚖︎</div>
+        <div>
+          <div class="logo-title">Intelligent Legal</div>
+          <div class="logo-subtitle">Assistance</div>
+        </div>
+      </div>
+      <h1>Understand your documents.<br>Find the right lawyer.<br>Track your case.</h1>
+      <p>An AI-powered platform that explains legal documents in simple language, recommends suitable lawyers and keeps your case progress in one place.</p>
+      <ul class="login-modules">
+        <li><span>1</span> Document Upload</li>
+        <li><span>2</span> AI Explanation</li>
+        <li><span>3</span> Lawyer Recommendation</li>
+        <li><span>4</span> Case Tracking</li>
+      </ul>
+    </section>
+
+    <!-- Right side: the login / register form -->
+    <section class="login-form-area">
+      <div class="login-box">
+        <h1 id="form-title">Welcome back</h1>
+        <p class="muted">Log in to continue to your dashboard.</p>
+
+        <div class="tabs">
+          <button class="tab active" id="login-tab" onclick="showLoginForm()">Login</button>
+          <button class="tab" id="register-tab" onclick="showRegisterForm()">Register</button>
+        </div>
+
+        <form id="login-form">
+          <!-- Only shown on the Register tab -->
+          <div class="field hidden" id="name-field">
+            <label for="name">Full name</label>
+            <input id="name" type="text" placeholder="e.g. Ananya Rao">
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" placeholder="you@example.com">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" placeholder="Any password (demo)">
+          </div>
+          <p class="error-text" id="login-error"></p>
+          <button type="submit" class="btn btn-primary btn-full" id="submit-button">Login</button>
+        </form>
+
+        <div class="notice notice-warning" style="margin-top: 20px;">
+          Demo only: no real account is created and your password is not checked or saved.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/login.js"></script>
+</body>
+</html>

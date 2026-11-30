@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Case Tracking – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="content">
+        <div class="page-header">
+          <h1>Case Tracking</h1>
+          <p>See the status of your cases, upcoming hearings and progress updates. Updates are added by you — there is no live court tracking.</p>
+        </div>
+
+        <div class="grid grid-3">
+          <!-- LEFT: list of cases -->
+          <div class="card" style="align-self: start;">
+            <h2 style="margin-bottom: 14px;">My cases</h2>
+            <div id="case-list"></div>
+          </div>
+
+          <!-- RIGHT: selected case -->
+          <div class="span-2 stack">
+            <div class="card" id="case-info"></div>
+
+            <div class="card">
+              <h2 style="margin-bottom: 14px;">Upcoming hearings</h2>
+              <div id="hearing-list"></div>
+            </div>
+
+            <div class="card">
+              <h2>Progress updates</h2>
+              <p class="muted small" style="margin-bottom: 16px;">In chronological order (oldest first).</p>
+              <div id="update-list"></div>
+            </div>
+
+            <div class="card">
+              <h2 style="margin-bottom: 14px;">Add a progress update</h2>
+              <form id="update-form">
+                <div class="field">
+                  <label for="update-note">What happened?</label>
+                  <textarea id="update-note" rows="3" placeholder="e.g. Police recorded my statement."></textarea>
+                </div>
+                <div class="field">
+                  <label for="update-status">Case status</label>
+                  <select id="update-status"></select>
+                </div>
+                <div class="grid grid-2" style="gap: 14px;">
+                  <div class="field">
+                    <label for="hearing-date">Next hearing date <span class="optional">(optional)</span></label>
+                    <input id="hearing-date" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="hearing-place">Hearing place <span class="optional">(optional)</span></label>
+                    <input id="hearing-place" type="text" placeholder="e.g. City Civil Court, Hall 14">
+                  </div>
+                </div>
+                <p class="error-text" id="update-error"></p>
+                <button type="submit" class="btn btn-primary">Add update</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer" id="footer"></footer>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/cases.js"></script>
+</body>
+</html>
