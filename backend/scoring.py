@@ -23,12 +23,15 @@ WEIGHTS = {
 
 FULL_EXPERIENCE_YEARS = 20  # 20 or more years = 100 points
 
-
 def score_specialization(lawyer, case_category):
     """100 if it is the lawyer's main specialization, 60 if it is another one, else 0."""
-    if lawyer["specializations"][0] == case_category:
+
+    specializations = [s.lower() for s in lawyer["specializations"]]
+    case_category = case_category.lower()
+
+    if specializations[0] == case_category:
         return 100
-    if case_category in lawyer["specializations"]:
+    if case_category in specializations:
         return 60
     return 0
 
