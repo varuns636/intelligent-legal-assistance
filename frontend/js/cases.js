@@ -9,13 +9,13 @@
 requireLogin();
 renderLayout("cases", "Module 4 · Case Tracking");
 
-let cases = loadData("cases", SAMPLE_CASES);
-let hearings = loadData("hearings", SAMPLE_HEARINGS);
-let updates = loadData("updates", SAMPLE_UPDATES);
+let cases = [];
+let hearings = [];
+let updates = [];
 
 // Which case is shown. If the page was opened as cases.html?case=case-3, use that case.
 const urlParams = new URLSearchParams(window.location.search);
-let selectedCaseId = urlParams.get("case") || cases[0].id;
+let selectedCaseId = urlParams.get("case") || "";
 
 // ---------- List of cases (left) ----------
 function renderCaseList() {
@@ -108,7 +108,7 @@ function renderUpdates() {
 }
 
 // ---------- Add a progress update ----------
-function handleAddUpdate(event) {
+async function handleAddUpdate(event) {
   event.preventDefault(); // stop the page from reloading
 
   const note = document.getElementById("update-note").value.trim();
@@ -121,31 +121,29 @@ function handleAddUpdate(event) {
     return;
   }
 
-  // 1. Save the progress note
-  updates.push({ id: createId("upd"), caseId: selectedCaseId, date: new Date().toISOString(), note: note });
-  saveData("updates", updates);
-
-  // 2. Save the (possibly new) status of this case
-  const legalCase = cases.find((c) => c.id === selectedCaseId);
-  legalCase.status = newStatus;
-  saveData("cases", cases);
-
-  // 3. If a hearing date was entered, add it as a hearing (at 10 am that day)
-  if (hearingDate !== "") {
-    hearings.push({
-      id: createId("hear"),
-      caseId: selectedCaseId,
-      date: new Date(hearingDate + "T10:00:00").toISOString(),
-      place: hearingPlace || "Not specified",
-      purpose: "Next hearing"
+  try {
+    const data = await apiFetch("/api/cases/" + encodeURIComponent(selectedCaseId) + "/updates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        note,
+        status: newStatus,
+        hearingDate,
+        hearingPlace
+      })
     });
-    saveData("hearings", hearings);
-  }
+    updates.push(data.update);
+    const legalCase = cases.find((c) => c.id === selectedCaseId);
+    if (legalCase) legalCase.status = data.status;
+    if (data.hearing) hearings.push(data.hearing);
 
-  document.getElementById("update-form").reset(); // clear the form
-  document.getElementById("update-error").textContent = "";
-  showToast("Progress update added");
-  renderPage();
+    document.getElementById("update-form").reset();
+    document.getElementById("update-error").textContent = "";
+    showToast("Progress update added");
+    renderPage();
+  } catch (err) {
+    document.getElementById("update-error").textContent = err.message;
+  }
 }
 
 document.getElementById("update-form").addEventListener("submit", handleAddUpdate);
@@ -174,4 +172,19 @@ function renderPage() {
 }
 
 // ---------- When the page opens ----------
-renderPage();
+async function initCases() {
+  try {
+    const data = await apiFetch("/api/cases");
+    cases = data.cases || [];
+    hearings = data.hearings || [];
+    updates = data.updates || [];
+    if (cases.length > 0) {
+      if (!selectedCaseId) selectedCaseId = cases[0].id;
+      renderPage();
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+initCases();

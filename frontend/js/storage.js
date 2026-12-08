@@ -26,8 +26,13 @@ function saveData(key, value) {
   localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
 }
 
-// Deletes everything we saved, so the app starts again with the sample data.
-function resetDemoData() {
+// Resets demo data in the backend for the current user.
+async function resetDemoData() {
+  try {
+    await apiFetch("/api/reset", { method: "POST" });
+  } catch (err) {
+    console.error(err);
+  }
   const allKeys = Object.keys(localStorage);
   for (const key of allKeys) {
     if (key.startsWith(STORAGE_PREFIX)) {

@@ -15,12 +15,16 @@
       <main class="content">
         <div class="page-header">
           <h1>AI Explanation</h1>
-          <p>Ask questions about your uploaded documents and get answers in simple language, with the sources used.</p>
+          <p>Ask about your uploaded documents or any legal question, and get a detailed answer in simple language, with the sources used.</p>
         </div>
 
         <div class="notice notice-warning">
-          ⚠ Demonstration: answers are pre-written sample responses, not a live AI model. The real AI explanation
-          (Gemma via Ollama) will work once the backend is connected. This is general information, not legal advice.
+          <span>🤖</span>
+          <span>
+            Answers are written by <strong>Gemma 3 (4B)</strong> running on this computer through Ollama. Before answering, it
+            searches your document and a legal knowledge base: the BNS and BNSS, police SOPs on FIR registration, Zero FIR and
+            e-FIR, and Supreme Court judgments on arrest. AI can make mistakes — this is general information, not legal advice.
+          </span>
         </div>
 
         <div class="card chat-card">
@@ -35,7 +39,7 @@
 
           <!-- Question box -->
           <form class="chat-form" id="chat-form">
-            <input id="question-input" type="text" placeholder="Ask a question about this document…" autocomplete="off">
+            <input id="question-input" type="text" placeholder="Ask a legal question or a question about this document…" autocomplete="off">
             <button type="submit" class="btn btn-primary" id="ask-button">Ask</button>
           </form>
         </div>

@@ -13,3 +13,9 @@ __pycache__/
 
 # Word lock files
 ~$*
+
+# Backend: virtual environment, database, uploads and the ChromaDB index (all created on your computer)
+backend/.venv/
+backend/ila.db
+backend/uploads/
+backend/chroma_db/

@@ -13,15 +13,48 @@ function getUserName() {
   return sessionStorage.getItem("ila_user") || "";
 }
 
+function getAuthToken() {
+  return sessionStorage.getItem("ila_token") || "";
+}
+
 // Call this at the top of every protected page. If nobody is logged in, go to the login page.
 function requireLogin() {
-  if (getUserName() === "") {
+  if (getUserName() === "" || getAuthToken() === "") {
     window.location.href = "index.html";
   }
 }
 
-function logout() {
+async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = getAuthToken();
+  if (token) {
+    headers.set("Authorization", "Bearer " + token);
+  }
+  const response = await fetch(path, { ...options, headers });
+  if (response.status === 401) {
+    sessionStorage.removeItem("ila_user");
+    sessionStorage.removeItem("ila_token");
+    window.location.href = "index.html";
+    throw new Error("Session expired. Please log in again.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+  return data;
+}
+
+async function logout() {
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + getAuthToken() }
+    });
+  } catch (err) {
+    // ignore network errors on logout
+  }
   sessionStorage.removeItem("ila_user");
+  sessionStorage.removeItem("ila_token");
   window.location.href = "index.html";
 }
 
@@ -58,7 +91,7 @@ function renderLayout(activePage, pageTitle) {
       </div>
     </div>
     <nav class="nav">${menuHtml}</nav>
-    <p class="sidebar-note">Frontend demo. AI features use sample data until the backend is connected.</p>
+    <p class="sidebar-note">Connected to Python + SQLite backend.</p>
   `;
 
   // 2. Top bar

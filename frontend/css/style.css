@@ -452,6 +452,16 @@ input:focus, select:focus, textarea:focus {
 .bubble { max-width: 75%; padding: 12px 16px; border-radius: 14px; font-size: 14px; white-space: pre-line; }
 .message.user .bubble { background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
 .message.assistant .bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+
+/* The AI's answer: headings, paragraphs and lists made from its Markdown (see formatAnswer in explanation.js) */
+.bubble.answer { white-space: normal; line-height: 1.6; }
+.bubble.answer p { margin: 0 0 8px; }
+.bubble.answer h4 { margin: 12px 0 6px; font-size: 15px; color: var(--navy); }
+.bubble.answer h4:first-child { margin-top: 0; }
+.bubble.answer ul,
+.bubble.answer ol { margin: 0 0 8px; padding-left: 22px; }
+.bubble.answer li { margin-bottom: 4px; }
+.bubble.answer.error { background: var(--amber-soft); border-color: #efd9ac; color: var(--amber); }
 .sources {
   margin-top: 10px;
   padding-top: 8px;

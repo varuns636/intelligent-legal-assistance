@@ -8,7 +8,7 @@
 let formMode = "login";
 
 // If the user is already logged in, go straight to the dashboard.
-if (sessionStorage.getItem("ila_user")) {
+if (sessionStorage.getItem("ila_user") && sessionStorage.getItem("ila_token")) {
   window.location.href = "dashboard.html";
 }
 
@@ -33,13 +33,14 @@ function showRegisterForm() {
 }
 
 // Runs when the form is submitted (button click or Enter key).
-function handleLogin(event) {
+async function handleLogin(event) {
   event.preventDefault(); // stop the browser from reloading the page
 
   const name = document.getElementById("name").value.trim();
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
   const errorBox = document.getElementById("login-error");
+  errorBox.textContent = "";
 
   // Simple checks
   if (formMode === "register" && name === "") {
@@ -50,19 +51,31 @@ function handleLogin(event) {
     errorBox.textContent = "Please enter a valid email address.";
     return;
   }
-  if (password === "") {
-    errorBox.textContent = "Please enter a password.";
+  if (password.length < 4) {
+    errorBox.textContent = "Please enter a password (at least 4 characters).";
     return;
   }
 
-  // Register uses the typed name. Login uses the part of the email before "@".
-  let displayName = email.split("@")[0];
-  if (formMode === "register") {
-    displayName = name;
-  }
+  const endpoint = formMode === "register" ? "/api/auth/register" : "/api/auth/login";
+  const payload = formMode === "register" ? { name, email, password } : { email, password };
 
-  sessionStorage.setItem("ila_user", displayName);
-  window.location.href = "dashboard.html";
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errorBox.textContent = data.error || "Authentication failed.";
+      return;
+    }
+    sessionStorage.setItem("ila_token", data.token);
+    sessionStorage.setItem("ila_user", data.user.name);
+    window.location.href = "dashboard.html";
+  } catch (err) {
+    errorBox.textContent = "Could not connect to the backend server.";
+  }
 }
 
 document.getElementById("login-form").addEventListener("submit", handleLogin);

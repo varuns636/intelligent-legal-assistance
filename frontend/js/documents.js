@@ -13,7 +13,7 @@ renderLayout("documents", "Module 1 · Document Upload");
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB in bytes
 
-let documents = loadData("documents", SAMPLE_DOCUMENTS);
+let documents = [];
 let chosenFile = null;          // the File the user picked (before uploading)
 let selectedDocumentId = null;  // the document whose details are shown
 
@@ -80,24 +80,33 @@ dropzone.addEventListener("drop", function (event) {
 
 // ---------- Uploading ----------
 
-function uploadDocument() {
+async function uploadDocument() {
   if (chosenFile === null) return;
 
-  const newDocument = {
-    id: createId("doc"),
-    name: chosenFile.name,
-    category: document.getElementById("category").value,
-    sizeBytes: chosenFile.size,
-    uploadedAt: new Date().toISOString()
-  };
+  const uploadBtn = document.getElementById("upload-button");
+  uploadBtn.disabled = true;
+  document.getElementById("upload-error").textContent = "";
 
-  documents.unshift(newDocument);   // add to the start of the list
-  saveData("documents", documents); // remember it after a refresh
-  showToast("“" + newDocument.name + "” uploaded");
+  const formData = new FormData();
+  formData.append("file", chosenFile);
+  formData.append("category", document.getElementById("category").value);
 
-  clearChosenFile();
-  renderDocumentList();
-  showDocument(newDocument.id);
+  try {
+    const data = await apiFetch("/api/documents", {
+      method: "POST",
+      body: formData
+    });
+    const newDocument = data.document;
+    documents.unshift(newDocument);
+    showToast("“" + newDocument.name + "” uploaded and extracted");
+
+    clearChosenFile();
+    renderDocumentList();
+    showDocument(newDocument.id);
+  } catch (err) {
+    document.getElementById("upload-error").textContent = err.message;
+    uploadBtn.disabled = false;
+  }
 }
 
 // ---------- List of uploaded documents ----------
@@ -127,49 +136,60 @@ function renderDocumentList() {
 
 // ---------- Showing the (sample) extracted details ----------
 
-function showDocument(documentId) {
+async function showDocument(documentId) {
   selectedDocumentId = documentId;
   renderDocumentList(); // to highlight the selected one
 
-  const doc = documents.find((item) => item.id === documentId);
+  let doc = documents.find((item) => item.id === documentId);
   const detailsArea = document.getElementById("details-area");
 
-  // Show "Extracting…" for one second, to imitate reading the PDF.
   detailsArea.innerHTML = `
-    <div class="card loading"><div class="spinner"></div> Extracting text from ${escapeHtml(doc.name)}…</div>`;
+    <div class="card loading"><div class="spinner"></div> Loading extracted text from ${escapeHtml(doc.name)}…</div>`;
 
-  setTimeout(function () {
-    const extraction = SAMPLE_EXTRACTIONS[doc.category]; // sample data for this document type
+  try {
+    if (!doc.text || !doc.details) {
+      const data = await apiFetch("/api/documents/" + encodeURIComponent(documentId));
+      doc = data.document;
+    }
 
     let rowsHtml = "";
-    for (const detail of extraction.details) {
+    for (const detail of doc.details || []) {
       rowsHtml += `
         <tr>
-          <td>${detail.label}</td>
-          <td>${detail.value} <span class="muted small">(page ${detail.page})</span></td>
+          <td>${escapeHtml(detail.label)}</td>
+          <td>${escapeHtml(detail.value)} <span class="muted small">(page ${detail.page})</span></td>
         </tr>`;
     }
 
     detailsArea.innerHTML = `
-      <div class="notice notice-warning">
-        ⚠ Sample data: the PDF is not read in this demo. Always check details against your original document.
-      </div>
       <div class="card" style="margin-bottom: 20px;">
         <div class="card-header">
           <div>
             <h2>Important details</h2>
-            <p>${escapeHtml(doc.name)} · ${doc.category}</p>
+            <p>${escapeHtml(doc.name)} · ${escapeHtml(doc.category)}</p>
           </div>
-          <a class="btn btn-light btn-small" href="explanation.html?doc=${doc.id}">Ask AI about this</a>
+          <a class="btn btn-light btn-small" href="explanation.html?doc=${encodeURIComponent(doc.id)}">Ask AI about this</a>
         </div>
         <table class="details-table">${rowsHtml}</table>
       </div>
       <div class="card">
         <h2 style="margin-bottom: 12px;">Extracted text</h2>
-        <div class="extracted-text">${extraction.text}</div>
+        <div class="extracted-text">${escapeHtml(doc.text || "")}</div>
       </div>`;
-  }, 1000);
+  } catch (err) {
+    detailsArea.innerHTML = `<div class="card"><p class="error">${escapeHtml(err.message)}</p></div>`;
+  }
 }
 
 // ---------- When the page opens ----------
-renderDocumentList();
+async function initDocuments() {
+  try {
+    const data = await apiFetch("/api/documents");
+    documents = data.documents || [];
+    renderDocumentList();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+initDocuments();

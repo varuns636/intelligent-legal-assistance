@@ -81,62 +81,58 @@ function scoreRow(name, score, weight) {
 }
 
 // ---------- Score every lawyer and show the ranked list ----------
-function showRecommendations() {
+async function showRecommendations() {
   const caseCategory = document.getElementById("category").value;
   const city = document.getElementById("city").value;
   const area = document.getElementById("area").value.trim();
 
-  // Find the state of the chosen city (for the "same state" rule).
-  const cityInfo = CITIES.find((item) => item.city === city);
-  const state = cityInfo.state;
+  try {
+    const params = new URLSearchParams({ category: caseCategory, city, area });
+    const data = await apiFetch("/api/lawyers/recommend?" + params.toString());
+    const results = data.results || [];
 
-  // Give every lawyer a score…
-  const results = [];
-  for (const lawyer of LAWYERS) {
-    results.push({ lawyer: lawyer, score: calculateLawyerScore(lawyer, caseCategory, city, state, area) });
-  }
-  // …and sort them from the highest final score to the lowest.
-  results.sort((a, b) => b.score.finalScore - a.score.finalScore);
+    let place = city;
+    if (area !== "") place = area + ", " + city;
+    document.getElementById("result-summary").innerHTML =
+      `${results.length} lawyers ranked for a <strong>${escapeHtml(caseCategory)}</strong> case near <strong>${escapeHtml(place)}</strong>`;
 
-  let place = city;
-  if (area !== "") place = area + ", " + city;
-  document.getElementById("result-summary").innerHTML =
-    `${results.length} sample lawyers ranked for a <strong>${caseCategory}</strong> case near <strong>${escapeHtml(place)}</strong>`;
+    let html = "";
+    results.forEach(function (result, index) {
+      const lawyer = result.lawyer;
+      const score = result.score;
 
-  let html = "";
-  results.forEach(function (result, index) {
-    const lawyer = result.lawyer;
-    const score = result.score;
+      let tags = "";
+      lawyer.specializations.forEach(function (specialization, i) {
+        if (i === 0) tags += `<span class="badge badge-blue">${escapeHtml(specialization)} (main)</span>`;
+        else tags += `<span class="badge badge-grey">${escapeHtml(specialization)}</span>`;
+      });
 
-    let tags = "";
-    lawyer.specializations.forEach(function (specialization, i) {
-      if (i === 0) tags += `<span class="badge badge-blue">${specialization} (main)</span>`;
-      else tags += `<span class="badge badge-grey">${specialization}</span>`;
-    });
-
-    html += `
-      <div class="card lawyer-card">
-        <div class="lawyer-info">
-          <div class="rank">#${index + 1} RECOMMENDATION</div>
-          <h2>${lawyer.name} <span class="badge badge-grey">Sample</span></h2>
-          <div class="tags">${tags}</div>
-          <div class="lawyer-meta">
-            <span>📍 ${lawyer.area}, ${lawyer.city}</span>
-            <span>💼 ${lawyer.experienceYears} years experience</span>
-            <span>⭐ Success Score ${lawyer.successScore}/100</span>
+      html += `
+        <div class="card lawyer-card">
+          <div class="lawyer-info">
+            <div class="rank">#${index + 1} RECOMMENDATION</div>
+            <h2>${escapeHtml(lawyer.name)}</h2>
+            <div class="tags">${tags}</div>
+            <div class="lawyer-meta">
+              <span>📍 ${escapeHtml(lawyer.area)}, ${escapeHtml(lawyer.city)}</span>
+              <span>💼 ${lawyer.experienceYears} years experience</span>
+              <span>⭐ Success Score ${lawyer.successScore}/100</span>
+            </div>
+            ${scoreRow("Specialization", score.specialization, WEIGHTS.specialization)}
+            ${scoreRow("Location", score.location, WEIGHTS.location)}
+            ${scoreRow("Experience", score.experience, WEIGHTS.experience)}
+            ${scoreRow("Success Score", score.success, WEIGHTS.success)}
           </div>
-          ${scoreRow("Specialization", score.specialization, WEIGHTS.specialization)}
-          ${scoreRow("Location", score.location, WEIGHTS.location)}
-          ${scoreRow("Experience", score.experience, WEIGHTS.experience)}
-          ${scoreRow("Success Score", score.success, WEIGHTS.success)}
-        </div>
-        <div class="score-circle">
-          <strong>${score.finalScore.toFixed(1)}</strong>
-          <span>final score</span>
-        </div>
-      </div>`;
-  });
-  document.getElementById("lawyer-list").innerHTML = html;
+          <div class="score-circle">
+            <strong>${score.finalScore.toFixed(1)}</strong>
+            <span>final score</span>
+          </div>
+        </div>`;
+    });
+    document.getElementById("lawyer-list").innerHTML = html;
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 // ---------- Fill the dropdowns ----------
