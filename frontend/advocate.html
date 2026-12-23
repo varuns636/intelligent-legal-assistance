@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advocate Dashboard – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>   <!-- filled by renderLayout() -->
+    <div class="main">
+      <header class="topbar" id="topbar"></header>  <!-- filled by renderLayout() -->
+
+      <main class="content">
+        <section class="welcome">
+          <h1 id="welcome-title">Welcome</h1>
+          <p>Clients who found you in Lawyer Recommendation can send you a consultation request. Answer them here.</p>
+        </section>
+
+        <!-- Four numbers -->
+        <section class="grid grid-4" style="margin-bottom: 20px;">
+          <div class="card stat-card">
+            <span class="stat-label">Pending requests</span>
+            <span class="stat-value" id="pending-count">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Accepted</span>
+            <span class="stat-value" id="accepted-count">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Declined</span>
+            <span class="stat-value" id="declined-count">0</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Success Score</span>
+            <span class="stat-value" id="success-score">—</span>
+          </div>
+        </section>
+
+        <section class="grid grid-3">
+          <!-- The advocate's own profile, as clients see it -->
+          <div class="card">
+            <div class="card-header"><h2>My profile</h2></div>
+            <div id="profile"></div>
+          </div>
+
+          <!-- Consultation requests -->
+          <div class="card span-2">
+            <div class="card-header">
+              <div>
+                <h2>Consultation requests</h2>
+                <p class="muted small">Newest first. Pending requests need your answer.</p>
+              </div>
+              <select id="status-filter" style="width: auto;">
+                <option value="all">All</option>
+                <option value="Pending">Pending</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Declined">Declined</option>
+              </select>
+            </div>
+            <div id="request-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer" id="footer"></footer>
+    </div>
+  </div>
+
+  <script src="js/common.js?v=4"></script>
+  <script src="js/advocate.js?v=4"></script>
+</body>
+</html>

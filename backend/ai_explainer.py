@@ -9,6 +9,11 @@ Answers the user's questions in simple language, using RAG:
   2. AUGMENT   build a prompt that contains those passages.
   3. GENERATE  send the prompt to Gemma 3 running locally in Ollama.
 
+It can also suggest lawyers from the website's lawyer list, but ONLY when it is useful:
+when the user asks for the brief of a document ("explain this document"), or asks about a lawyer.
+Gemma only picks the type of case; the lawyers are ranked by the normal score in scoring.py,
+so the AI never makes up a lawyer.
+
 The assistant talks normally (greetings, thanks), gives detailed answers to legal
 questions, and politely refuses questions that are not about law or the user's document.
 There are no pre-written answers: if Ollama is not running, the user gets an error message.
@@ -16,10 +21,13 @@ There are no pre-written answers: if Ollama is not running, the user gets an err
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
 import knowledge_base
+import lawyer_data
+import scoring
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:4b")
@@ -270,31 +278,174 @@ def classify_question(question, history):
 
 
 # ---------------------------------------------------------------------------
+# Lawyer suggestions (only for a document brief, or when the user asks about a lawyer)
+# ---------------------------------------------------------------------------
+
+SUGGESTED_LAWYER_COUNT = 3
+
+# The user is asking about a lawyer: "which lawyer is best", "need an advocate", ...
+LAWYER_QUESTION = re.compile(r"\b(lawyers?|advocates?|attorneys?|vakils?|legal counsel|counsel)\b", re.IGNORECASE)
+
+# The user wants the brief of the document: "explain this document", "summarise it", ...
+BRIEF_QUESTION = re.compile(
+    r"\b(explain|summari[sz]e|summary|brief|overview)\b.*\b(document|this|it|fir|complaint|notice|file)\b"
+    r"|\bwhat (is|does) (this|the) (document|fir|complaint|notice)\b",
+    re.IGNORECASE,
+)
+
+CATEGORY_PROMPT = """You help a legal website choose which kind of lawyer a person in India needs.
+Reply with exactly ONE of these, nothing else:
+""" + "\n".join(lawyer_data.CASE_CATEGORIES) + """
+
+Hints:
+FIR, theft, assault, hurt, murder, arrest, bail, police case -> Criminal
+online fraud, hacking, OTP or UPI scam, fake profile, online harassment -> Cyber crime
+contract, money recovery, cheque bounce, injunction, general disputes -> Civil
+land, house, flat, rent agreement, tenant, builder, property title -> Property
+divorce, custody, maintenance, dowry, marriage, inheritance in a family -> Family
+defective product, bad service, refund, bill or invoice dispute -> Consumer
+salary, job, dismissal, PF, workplace -> Labour
+income tax, GST, tax notice -> Tax
+company, startup, shareholders, business agreements -> Corporate
+road accident, vehicle, insurance claim after an accident -> Motor accident"""
+
+# Area names that are also ordinary words or appear in two cities are not used to find the city.
+_AREA_TO_CITY = {}
+for _city, _areas in lawyer_data.CITIES.items():
+    for _area in _areas:
+        _AREA_TO_CITY.setdefault(_area.lower(), []).append(_city)
+AREA_TO_CITY = {
+    area: cities[0] for area, cities in _AREA_TO_CITY.items()
+    if len(cities) == 1 and area not in ("camp", "station road")
+}
+
+
+def should_suggest_lawyers(question, document):
+    """Return "asked" if the user asks about a lawyer, "brief" if they want the brief of
+    their document, or None (no suggestions: most chat answers)."""
+    if LAWYER_QUESTION.search(question):
+        return "asked"
+    if document is not None and BRIEF_QUESTION.search(question):
+        return "brief"
+    return None
+
+
+def _contains(text, word):
+    return re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text) is not None
+
+
+def find_location(text):
+    """Find a Karnataka city (and maybe an area) in the text. Returns (city, area) or (None, "")."""
+    text = text.lower()
+    for area, city in AREA_TO_CITY.items():
+        if _contains(text, area):
+            return city, lawyer_data.CITIES[city][[a.lower() for a in lawyer_data.CITIES[city]].index(area)]
+    for city, aliases in lawyer_data.CITY_ALIASES.items():
+        if any(_contains(text, alias) for alias in aliases):
+            return city, ""
+    return None, ""
+
+
+def find_case_category(question, document):
+    """Which kind of lawyer is needed. A category named in the question ("criminal lawyer") is used
+    directly; otherwise Gemma picks one from the question and the document."""
+    lowered = question.lower()
+    for category in lawyer_data.CASE_CATEGORIES:
+        if _contains(lowered, category.lower()):
+            return category
+
+    message = f'Question: "{question}"'
+    if document is not None:
+        message = (
+            f"Document type: {document['category']}\n"
+            f"Key details: {document['details_json'][:600]}\n"
+            f"Start of the document: {document['extracted_text'][:600]}\n" + message
+        )
+    reply = call_ollama(
+        [{"role": "system", "content": CATEGORY_PROMPT}, {"role": "user", "content": message}],
+        max_words=3,
+    ).lower()
+    for category in sorted(lawyer_data.CASE_CATEGORIES, key=len, reverse=True):  # "Cyber crime" before "Criminal"
+        if category.lower() in reply:
+            return category
+    return "Criminal" if document is not None and document["category"] == "FIR" else "Civil"
+
+
+def suggest_lawyers(question, document, history, lawyers, reason):
+    """Pick the case category and the city, then rank the lawyers with the normal score."""
+    category = find_case_category(question, document)
+
+    # The city: first from the question (and the user's last messages), then from the document.
+    city, area = find_location(question + " " + " ".join(m.get("text", "") for m in history[-2:] if m.get("role") == "user"))
+    if city is None and document is not None:
+        city, area = find_location(document["details_json"] + " " + document["extracted_text"][:3000])
+    city_guessed = city is None
+    if city_guessed:
+        city = "Bengaluru"  # no city found: use the state capital
+
+    results = scoring.recommend(lawyers, category, city, area, only_matching=True, limit=SUGGESTED_LAWYER_COUNT)
+    return {
+        "reason": reason,
+        "category": category,
+        "city": city,
+        "area": area,
+        "cityGuessed": city_guessed,
+        "results": results,
+    }
+
+
+def lawyers_context(suggestion):
+    """The suggested lawyers as text for the prompt."""
+    place = (suggestion["area"] + ", " if suggestion["area"] else "") + suggestion["city"]
+    lines = []
+    for number, result in enumerate(suggestion["results"], start=1):
+        lawyer = result["lawyer"]
+        lines.append(
+            f"{number}. {lawyer['name']} – {', '.join(lawyer['specializations'])}; {lawyer['area']}, {lawyer['city']};"
+            f" {lawyer['experience_years']} years; website score {result['score']['final_score']}/100"
+        )
+    return (
+        f"SUGGESTED LAWYERS (from this website's own lawyer list, for a {suggestion['category']} case near {place},"
+        " ranked by the website's score). The website shows them as cards under your answer:\n" + "\n".join(lines)
+    )
+
+
+# ---------------------------------------------------------------------------
 # The main function, called by server.py
 # ---------------------------------------------------------------------------
 
-def explain(question, document=None, history=None):
+def explain(question, document=None, history=None, lawyers=None):
     """Answer one question. document is a row from the documents table, or None.
-    Returns {"answer": str, "sources": [...], "mode": str}."""
+    lawyers is the list of lawyers from the database (for the suggestions).
+    Returns {"answer": str, "sources": [...], "mode": str, "lawyers": None or {...}}."""
     history = history or []
     check_ollama()
 
     # 0. What kind of message is it?
     kind = classify_question(question, history)
     if kind == "OFFTOPIC":
-        return {"answer": OFF_TOPIC_REPLY, "sources": [], "mode": OLLAMA_MODEL}
+        return {"answer": OFF_TOPIC_REPLY, "sources": [], "mode": OLLAMA_MODEL, "lawyers": None}
     if kind == "CHAT":
         answer = call_ollama([{"role": "system", "content": CHAT_PROMPT}, {"role": "user", "content": question}])
-        return {"answer": answer, "sources": [], "mode": OLLAMA_MODEL}
+        return {"answer": answer, "sources": [], "mode": OLLAMA_MODEL, "lawyers": None}
+
+    # Lawyer suggestions: only for a document brief or a question about lawyers.
+    suggestion = None
+    reason = should_suggest_lawyers(question, document)
+    if reason and lawyers:
+        suggestion = suggest_lawyers(question, document, history, lawyers, reason)
+        if not suggestion["results"]:
+            suggestion = None
 
     # 1. Retrieve
     document_passages = retrieve_document_passages(document, question)
     law_passages = retrieve_law_passages(question, document, history)
 
     # 2. Augment: instructions + retrieved passages, then the last few chat messages, then the question.
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + build_context(document, document_passages, law_passages)}
-    ]
+    context = build_context(document, document_passages, law_passages)
+    if suggestion is not None:
+        context += "\n\n==========\n\n" + lawyers_context(suggestion)
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n\n" + context}]
     for old_message in history[-6:]:
         role = "assistant" if old_message.get("role") == "assistant" else "user"
         text = (old_message.get("text") or "").strip()
@@ -311,6 +462,17 @@ def explain(question, document=None, history=None):
             "\n\n(Reminder: answer in detail and in simple words. No legal extract matched this question, so do"
             " NOT mention any Act or section number (no BNS, BNSS or BSA). Give general practical guidance.)"
         )
+    if suggestion is not None and suggestion["reason"] == "asked":
+        reminder += (
+            " The user asked about lawyers: recommend the SUGGESTED LAWYERS by name, one short line each saying why"
+            " they fit. Refer to each lawyer by name (not 'he' or 'she'). Never name any other lawyer and never"
+            " promise a result."
+        )
+    elif suggestion is not None:
+        reminder += (
+            " End by saying that suitable lawyers for this kind of case are shown below the answer."
+            " Do not name any lawyer."
+        )
     messages.append({"role": "user", "content": question + reminder})
 
     # 3. Generate
@@ -326,4 +488,4 @@ def explain(question, document=None, history=None):
         source = {"type": "law", "title": title, "page": p["page"]}
         if source not in sources:  # two passages can come from the same page
             sources.append(source)
-    return {"answer": answer, "sources": sources, "mode": OLLAMA_MODEL}
+    return {"answer": answer, "sources": sources, "mode": OLLAMA_MODEL, "lawyers": suggestion}
