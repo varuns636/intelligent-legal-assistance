@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>   <!-- filled by renderLayout() -->
+    <div class="main">
+      <header class="topbar" id="topbar"></header>  <!-- filled by renderLayout() -->
+
+      <main class="content">
+        <section class="welcome">
+          <h1>Admin Dashboard</h1>
+          <p>Totals for the whole platform, all accounts, advocate logins and consultation requests.</p>
+        </section>
+
+        <!-- Totals: filled by admin.js -->
+        <section class="grid grid-4" style="margin-bottom: 20px;" id="totals"></section>
+
+        <section class="grid grid-3" style="margin-bottom: 20px;">
+          <!-- All accounts -->
+          <div class="card span-2">
+            <div class="card-header">
+              <div>
+                <h2>All accounts</h2>
+                <p class="muted small">Deleting an account also deletes its documents, cases and chats.</p>
+              </div>
+              <select id="role-filter" style="width: auto;">
+                <option value="all">All roles</option>
+                <option value="client">Clients</option>
+                <option value="advocate">Advocates</option>
+                <option value="admin">Admins</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Name</th><th>Email</th><th>Role</th><th>Cases</th><th>Docs</th><th></th></tr>
+                </thead>
+                <tbody id="user-rows"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Create an advocate login -->
+          <div class="card">
+            <div class="card-header"><h2>Add advocate account</h2></div>
+            <form id="advocate-form">
+              <div class="field">
+                <label for="lawyer">Lawyer</label>
+                <select id="lawyer"></select>
+              </div>
+              <div class="field">
+                <label for="adv-email">Email</label>
+                <input id="adv-email" type="email" placeholder="advocate@example.com">
+              </div>
+              <div class="field">
+                <label for="adv-password">Password</label>
+                <input id="adv-password" type="password" placeholder="At least 4 characters">
+              </div>
+              <p class="error-text" id="advocate-error"></p>
+              <button type="submit" class="btn btn-primary btn-full">Create account</button>
+            </form>
+            <p class="muted small" style="margin-top: 12px;">Only lawyers without an account are listed. The advocate then logs in on the Advocate login page.</p>
+          </div>
+        </section>
+
+        <!-- All consultation requests -->
+        <section class="card">
+          <div class="card-header"><h2>All consultation requests</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Date</th><th>Client</th><th>Lawyer</th><th>Case</th><th>Status</th></tr>
+              </thead>
+              <tbody id="request-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer" id="footer"></footer>
+    </div>
+  </div>
+
+  <script src="js/common.js?v=4"></script>
+  <script src="js/admin.js?v=4"></script>
+</body>
+</html>
