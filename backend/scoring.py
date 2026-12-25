@@ -1,9 +1,8 @@
 """
-Lawyer recommendation scoring — Python version (Module 3).
+Lawyer recommendation scoring (Module 3).
 
-These are the SAME rules as src/services/lawyerScoring.ts in the React frontend.
-They are kept here so the future Python backend (Streamlit + SQLite) can use them
-and give exactly the same scores.
+This is the only place where the scoring rules are written. The server uses them for the
+Lawyer page (GET /api/lawyers/recommend) and for the lawyers suggested in the AI chat.
 
     Final Score = 0.30 x Specialization + 0.25 x Location + 0.20 x Experience + 0.25 x Success Score
 
@@ -13,6 +12,8 @@ Run a demo with:  python3 backend/scoring.py
 """
 
 import math
+
+import lawyer_data
 
 WEIGHTS = {
     "specialization": 0.30,
@@ -37,14 +38,17 @@ def score_specialization(lawyer, case_category):
 
 
 def score_location(lawyer, preferred_city, preferred_state, preferred_area=""):
-    """100 same city and area, 80 same city, 50 same state, else 0."""
+    """100 same city and area, 80 same city, 50 nearby city, 20 same state, else 0.
+    "Nearby" cities are listed in lawyer_data.NEARBY_CITIES (about 2-3 hours by road)."""
     if lawyer["city"] == preferred_city:
         area = preferred_area.strip().lower()
         if area != "" and lawyer["area"].lower() == area:
             return 100
         return 80
-    if lawyer["state"] == preferred_state:
+    if lawyer["city"] in lawyer_data.NEARBY_CITIES.get(preferred_city, []):
         return 50
+    if lawyer["state"] == preferred_state:
+        return 20
     return 0
 
 
@@ -88,31 +92,44 @@ def calculate_lawyer_score(lawyer, case_category, preferred_city, preferred_stat
     }
 
 
-# The same fictional sample lawyers as src/data/mockLawyers.ts
-SAMPLE_LAWYERS = [
-    {"name": "Adv. Meera Raghunath", "specializations": ["Property", "Civil"], "city": "Bengaluru", "area": "Whitefield", "state": "Karnataka", "experience_years": 14, "success_score": 82},
-    {"name": "Adv. Arjun Shetty", "specializations": ["Criminal", "Cyber crime"], "city": "Bengaluru", "area": "Jayanagar", "state": "Karnataka", "experience_years": 9, "success_score": 76},
-    {"name": "Adv. Farah Siddiqui", "specializations": ["Cyber crime", "Criminal"], "city": "Bengaluru", "area": "Koramangala", "state": "Karnataka", "experience_years": 7, "success_score": 81},
-    {"name": "Adv. Kiran Hegde", "specializations": ["Criminal"], "city": "Mysuru", "area": "Saraswathipuram", "state": "Karnataka", "experience_years": 22, "success_score": 88},
-    {"name": "Adv. Rohan Deshpande", "specializations": ["Consumer", "Civil"], "city": "Pune", "area": "Shivajinagar", "state": "Maharashtra", "experience_years": 11, "success_score": 74},
-    {"name": "Adv. Lakshmi Narayanan", "specializations": ["Family", "Civil"], "city": "Chennai", "area": "T. Nagar", "state": "Tamil Nadu", "experience_years": 18, "success_score": 79},
-    {"name": "Adv. Priya Menon", "specializations": ["Civil", "Property", "Consumer"], "city": "Bengaluru", "area": "HSR Layout", "state": "Karnataka", "experience_years": 6, "success_score": 70},
-]
+def recommend(lawyers, case_category, city, area="", min_experience=0, only_matching=False, limit=None):
+    """Score every lawyer and return them best first, as [{"lawyer": ..., "score": ...}].
+
+    lawyers         list of lawyer dicts (keys as in score_* above)
+    min_experience  filter: hide lawyers with fewer years than this
+    only_matching   filter: hide lawyers who do not handle this case category at all
+    limit           return only the first N results (None = all)
+    The state is taken from the lawyer data: all sample lawyers are in Karnataka for now."""
+    results = []
+    for lawyer in lawyers:
+        if lawyer["experience_years"] < min_experience:
+            continue
+        score = calculate_lawyer_score(lawyer, case_category, city, lawyer_data.STATE, area)
+        if only_matching and score["specialization"] == 0:
+            continue
+        results.append({"lawyer": lawyer, "score": score})
+    # Highest final score first. If two scores are equal, the more experienced lawyer comes first.
+    results.sort(key=lambda r: (r["score"]["final_score"], r["lawyer"]["experience_years"]), reverse=True)
+    if limit is not None:
+        results = results[:limit]
+    return results
+
+
+def sample_lawyers():
+    """The lawyers from lawyer_data.py as dicts (used by the demo below and by db.py)."""
+    return [
+        {"id": row[0], "name": row[1], "specializations": row[2], "city": row[3], "area": row[4],
+         "state": lawyer_data.STATE, "experience_years": row[5], "success_score": row[6]}
+        for row in lawyer_data.LAWYERS
+    ]
 
 
 if __name__ == "__main__":
-    # Demo: a Criminal case, preferred location Bengaluru (Jayanagar).
-    category, city, state, area = "Criminal", "Bengaluru", "Karnataka", "Jayanagar"
+    # Demo: a Criminal case, preferred location Jayanagar, Bengaluru.
+    category, city, area = "Criminal", "Bengaluru", "Jayanagar"
     print(f"Case category: {category} | Preferred location: {area}, {city}\n")
 
-    results = []
-    for lawyer in SAMPLE_LAWYERS:
-        score = calculate_lawyer_score(lawyer, category, city, state, area)
-        results.append((lawyer["name"], score))
-
-    # Highest final score first
-    results.sort(key=lambda item: item[1]["final_score"], reverse=True)
-
-    print(f"{'Lawyer':<25}{'Spec':>6}{'Loc':>6}{'Exp':>6}{'Succ':>6}{'Final':>8}")
-    for name, s in results:
-        print(f"{name:<25}{s['specialization']:>6}{s['location']:>6}{s['experience']:>6.0f}{s['success']:>6}{s['final_score']:>8}")
+    print(f"{'Lawyer':<28}{'Spec':>6}{'Loc':>6}{'Exp':>6}{'Succ':>6}{'Final':>8}")
+    for result in recommend(sample_lawyers(), category, city, area, limit=10):
+        name, s = result["lawyer"]["name"], result["score"]
+        print(f"{name:<28}{s['specialization']:>6}{s['location']:>6}{s['experience']:>6.0f}{s['success']:>6}{s['final_score']:>8}")

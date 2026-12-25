@@ -60,9 +60,24 @@ The pages show these demo notices to the user too.
 ### Module 2 – AI Explanation (`explanation.html`)
 - Choose an uploaded document, then type a question or click a suggested one.
 - The answer appears in a chat bubble with a **Sources** list (document, page, section).
+- **Chat history, like ChatGPT.** On the left is a list of all your past chats (title = first question, plus the
+  document and the time). **+ New chat** starts a new one. Choosing another document inside a saved chat starts a new chat about
+  that document (the old one stays in the list), so one chat is always about one document.
+  Chats are saved in the database (tables `conversations` and `chat_messages`), so they are still there after going to
+  another page, logging out or closing the browser. Coming back to the page opens the last chat again.
+  **Delete chat** (click twice) deletes one chat. Deleting a document deletes its chats.
+- **Suggested lawyers** (top 3) appear under the answer only in two cases: when you ask for the brief of a
+  document ("Explain this document"), or when you ask about a lawyer ("which lawyer is best for criminal near Bangalore").
+  Other answers do not show lawyers, so the chat does not become an advert.
+  - The **case type** comes from the question (e.g. "criminal"); if it is not there, Gemma picks it from the document.
+  - The **city and area** come from the question or the document (e.g. "Jayanagar Police Station" → Jayanagar, Bengaluru).
+  - The lawyers are ranked by the **same score** as Module 3. The AI never makes up a lawyer's name.
 
 ### Module 3 – Lawyer Recommendation (`lawyers.html`)
-- Choose a **case category**, **city**, and (optionally) an **area**. The list updates immediately.
+- Choose a **case category** (10 branches of law), a **city** (8 Karnataka cities) and, optionally, an **area** of that city.
+- **Filters:** minimum experience (5+, 10+, 15+, 20+ years) and "only lawyers who handle this case category".
+  "Reset filters" sets them back. If nothing matches, the page says so.
+- The list updates immediately. All lawyers are fictional and, for now, only in Karnataka.
 - Each lawyer shows name, specializations, location, experience, Success Score, four score bars and the **final score**.
 
 ```
@@ -72,11 +87,14 @@ Final Score = 0.3 × Specialization + 0.25 × Location + 0.2 × Experience + 0.2
 | Criterion | Weight | Score (0–100) |
 |---|---|---|
 | Specialization | 30% | Main specialization = 100, other specialization = 60, not handled = 0 |
-| Location | 25% | Same city and area = 100, same city = 80, same state = 50, other = 0 |
+| Location | 25% | Same city and area = 100, same city = 80, nearby city = 50, rest of Karnataka = 20, other = 0 |
 | Experience | 20% | 5 points per year, maximum 100 (20 years or more) |
 | Success Score | 25% | Indicative track-record score from the data (sample) |
 
-**Example** — Criminal case, Jayanagar, Bengaluru → Adv. Kiran Hegde:
+"Nearby city" means about 2–3 hours by road (e.g. Mysuru for Bengaluru). This stops a lawyer 500 km away
+from scoring the same as one next door, now that every lawyer is in the same state.
+
+**Example** — Criminal case, Jayanagar, Bengaluru → Adv. Kiran Hegde (Mysuru, a nearby city):
 0.3×100 + 0.25×50 + 0.2×100 + 0.25×88 = 30 + 12.5 + 20 + 22 = **84.5**
 
 The Success Score is only an indicative measure and does **not** guarantee a successful outcome. All lawyers are fictional.
