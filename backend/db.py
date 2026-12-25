@@ -8,19 +8,11 @@ import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+import lawyer_data
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "ila.db")
 UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
-
-DEFAULT_LAWYERS = [
-    ("law-1", "Adv. Meera Raghunath", ["Property", "Civil"], "Bengaluru", "Whitefield", "Karnataka", 14, 82),
-    ("law-2", "Adv. Arjun Shetty", ["Criminal", "Cyber crime"], "Bengaluru", "Jayanagar", "Karnataka", 9, 76),
-    ("law-3", "Adv. Farah Siddiqui", ["Cyber crime", "Criminal"], "Bengaluru", "Koramangala", "Karnataka", 7, 81),
-    ("law-4", "Adv. Kiran Hegde", ["Criminal"], "Mysuru", "Saraswathipuram", "Karnataka", 22, 88),
-    ("law-5", "Adv. Rohan Deshpande", ["Consumer", "Civil"], "Pune", "Shivajinagar", "Maharashtra", 11, 74),
-    ("law-6", "Adv. Lakshmi Narayanan", ["Family", "Civil"], "Chennai", "T. Nagar", "Tamil Nadu", 18, 79),
-    ("law-7", "Adv. Priya Menon", ["Civil", "Property", "Consumer"], "Bengaluru", "HSR Layout", "Karnataka", 6, 70),
-]
 
 
 def _days_from_now(days, hour=10):
@@ -118,20 +110,35 @@ def init_db():
                 date TEXT NOT NULL,
                 note TEXT NOT NULL
             );
+
+            -- Module 2 chat history, like ChatGPT: a user has many conversations (chats),
+            -- and each conversation has many messages. document_id is "" for "General legal question".
+            CREATE TABLE IF NOT EXISTS conversations (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                document_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """
         )
 
-        # Seed lawyers once
-        existing_lawyers = conn.execute("SELECT COUNT(*) FROM lawyers").fetchone()[0]
-        if existing_lawyers == 0:
-            for row in DEFAULT_LAWYERS:
-                conn.execute(
-                    """
-                    INSERT INTO lawyers (id, name, specializations_json, city, area, state, experience_years, success_score)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (row[0], row[1], json.dumps(row[2]), row[3], row[4], row[5], row[6], row[7]),
-                )
+        create_chat_messages_table(conn)
+        add_roles(conn)
+
+        # Copy the sample lawyers from lawyer_data.py into the table on every start, so the table
+        # always matches that file. The ids (law-01…) never change, so advocate accounts and
+        # consultation requests that store a lawyer id still find their lawyer.
+        conn.execute("DELETE FROM lawyers")
+        for row in lawyer_data.LAWYERS:
+            conn.execute(
+                """
+                INSERT INTO lawyers (id, name, specializations_json, city, area, state, experience_years, success_score)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (row[0], row[1], json.dumps(row[2]), row[3], row[4], lawyer_data.STATE, row[5], row[6]),
+            )
 
         # Seed default demo user if not present
         demo = conn.execute("SELECT id FROM users WHERE email = ?", ("demo@legal.in",)).fetchone()
@@ -142,6 +149,65 @@ def init_db():
                 (user_id, "Ananya Rao", "demo@legal.in", hash_password("demo1234"), _days_from_now(0)),
             )
             seed_user_data(conn, user_id)
+
+        seed_staff_accounts(conn)
+
+
+# The three kinds of account. A "client" is an ordinary user (the four modules).
+ROLES = ("client", "advocate", "admin")
+
+
+def add_roles(conn):
+    """Adds the role column to users (and lawyer_id for advocates), and the consultation requests table.
+    ALTER TABLE is used so an existing ila.db keeps all its users: old users become "client"."""
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(users)")]
+    if "role" not in columns:
+        conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'client'")
+    if "lawyer_id" not in columns:
+        # For an advocate: which lawyer in the lawyers table this account belongs to. "" for others.
+        conn.execute("ALTER TABLE users ADD COLUMN lawyer_id TEXT NOT NULL DEFAULT ''")
+    # A client asks a lawyer for a consultation (Lawyer Recommendation page).
+    # The advocate sees it on the Advocate page and accepts or declines it.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS consultation_requests (
+            id TEXT PRIMARY KEY,
+            client_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            lawyer_id TEXT NOT NULL,
+            case_category TEXT NOT NULL,
+            message TEXT NOT NULL,
+            status TEXT NOT NULL,          -- Pending, Accepted or Declined
+            reply TEXT NOT NULL,           -- the advocate's short reply
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def seed_staff_accounts(conn):
+    """Demo admin and advocate accounts, created once (passwords are hashed like every other user)."""
+    staff = [
+        ("user-admin", "Site Admin", "admin@legal.in", "admin1234", "admin", ""),
+        ("user-adv-01", "Adv. Arjun Shetty", "advocate@legal.in", "advocate1234", "advocate", "law-01"),
+    ]
+    for user_id, name, email, password, role, lawyer_id in staff:
+        if conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone() is None:
+            conn.execute(
+                """INSERT INTO users (id, name, email, password_hash, created_at, role, lawyer_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (user_id, name, email, hash_password(password), _days_from_now(0), role, lawyer_id),
+            )
+    # One sample request, so the advocate page is not empty the first time.
+    if conn.execute("SELECT id FROM consultation_requests").fetchone() is None:
+        conn.execute(
+            """INSERT INTO consultation_requests
+               (id, client_id, lawyer_id, case_category, message, status, reply, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ("req-sample", "user-demo", "law-01", "Criminal",
+             "My phone was snatched at a bus stop in Jayanagar. FIR 0412/2026 is filed. Can you guide me on the next steps?",
+             "Pending", "", _days_from_now(-1, 9), _days_from_now(-1, 9)),
+        )
 
 
 def seed_user_data(conn, user_id):
@@ -252,7 +318,60 @@ def seed_user_data(conn, user_id):
     )
 
 
+def create_chat_messages_table(conn):
+    """The messages of each conversation. The number id grows by one for each message, so
+    ORDER BY id gives the order of the conversation.
+    An older version of this table had no conversations (one chat per document); those chats are
+    moved into one conversation each, so nothing is lost."""
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(chat_messages)")]
+    old_version = len(columns) > 0 and "conversation_id" not in columns
+    if old_version:
+        conn.execute("ALTER TABLE chat_messages RENAME TO chat_messages_old")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            text TEXT NOT NULL,
+            sources_json TEXT NOT NULL,
+            lawyers_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    if not old_version:
+        return
+    groups = conn.execute(
+        "SELECT user_id, document_id, MIN(created_at), MAX(created_at) FROM chat_messages_old GROUP BY user_id, document_id"
+    ).fetchall()
+    for number, (user_id, document_id, first, last) in enumerate(groups):
+        rows = conn.execute(
+            "SELECT * FROM chat_messages_old WHERE user_id = ? AND document_id = ? ORDER BY id", (user_id, document_id)
+        ).fetchall()
+        first_question = next((r["text"] for r in rows if r["role"] == "user"), "Chat")
+        conversation_id = f"conv-old-{number}-{secrets.token_hex(3)}"
+        conn.execute(
+            "INSERT INTO conversations (id, user_id, document_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (conversation_id, user_id, document_id, make_chat_title(first_question), first, last),
+        )
+        for r in rows:
+            conn.execute(
+                """INSERT INTO chat_messages (conversation_id, role, text, sources_json, lawyers_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (conversation_id, r["role"], r["text"], r["sources_json"], r["lawyers_json"], r["created_at"]),
+            )
+    conn.execute("DROP TABLE chat_messages_old")
+
+
+def make_chat_title(question):
+    """The title of a chat in the history list: its first question, cut to 60 characters."""
+    question = " ".join(question.split())
+    return question if len(question) <= 60 else question[:57].rstrip() + "…"
+
+
 def reset_user_data(conn, user_id):
+    conn.execute("DELETE FROM conversations WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM documents WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM cases WHERE user_id = ?", (user_id,))
     seed_user_data(conn, user_id)

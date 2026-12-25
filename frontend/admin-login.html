@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin login – Intelligent Legal Assistance</title>
+  <link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<!-- Same design as index.html. data-role tells login.js which kind of account may log in here. -->
+<body data-role="admin">
+  <div class="login-page">
+
+    <!-- Left side: what this kind of account can do -->
+    <section class="login-side">
+      <div class="logo" style="padding: 0; border: none;">
+        <div class="logo-icon">⚖︎</div>
+        <div>
+          <div class="logo-title">Intelligent Legal</div>
+          <div class="logo-subtitle">Assistance</div>
+        </div>
+      </div>
+      <h1>Manage the platform.<br>Accounts, advocates<br>and requests.</h1>
+      <p>The administrator looks after the whole system: who has an account, which lawyers can log in, and all consultation requests.</p>
+      <ul class="login-modules">
+        <li><span>1</span> See totals for the whole platform</li>
+        <li><span>2</span> Create advocate accounts</li>
+        <li><span>3</span> Delete client or advocate accounts</li>
+        <li><span>4</span> View all consultation requests</li>
+      </ul>
+    </section>
+
+    <!-- Right side: the login form (no Register tab: there is only one admin account) -->
+    <section class="login-form-area">
+      <div class="login-box">
+        <span class="badge badge-amber">Admin login</span>
+        <h1 id="form-title" style="margin-top: 10px;">Welcome back</h1>
+        <p class="muted">Log in to continue to your admin dashboard.</p>
+
+        <form id="login-form" style="margin-top: 20px;">
+          <!-- Kept hidden: login.js expects these elements on every login page -->
+          <div class="field hidden" id="name-field"><input id="name" type="text"></div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" placeholder="you@example.com">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" placeholder="Your password">
+          </div>
+          <p class="error-text" id="login-error"></p>
+          <button type="submit" class="btn btn-primary btn-full" id="submit-button">Login</button>
+        </form>
+
+        <div class="notice notice-info" style="margin-top: 20px;">
+          Demo admin account: admin@legal.in / admin1234
+        </div>
+
+        <div class="role-links">
+          <a href="index.html" class="btn btn-light btn-small">← Client login</a>
+          <a href='advocate-login.html' class='btn btn-light btn-small'>⚖ Advocate login</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/common.js?v=4"></script>
+  <script src="js/login.js?v=4"></script>
+</body>
+</html>

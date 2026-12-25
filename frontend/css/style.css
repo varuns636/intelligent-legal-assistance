@@ -441,11 +441,144 @@ input:focus, select:focus, textarea:focus {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- 7. Module 2 – AI Explanation (chat) ---------- */
-.chat-card { display: flex; flex-direction: column; height: 560px; padding: 0; overflow: hidden; }
-.chat-top { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
-.chat-top label { font-weight: 600; font-size: 14px; white-space: nowrap; }
-.chat-messages { flex: 1; overflow-y: auto; padding: 20px; background: #fbfaf7; }
-.chat-form { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); }
+.chat-card { display: flex; height: 660px; padding: 0; overflow: hidden; }
+.chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fbfaf7; }
+
+/* The chat history list (left side of the chat, like ChatGPT) */
+.chat-history {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px;
+  background: #f3f1ec;
+  border-right: 1px solid var(--line);
+}
+.new-chat-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, color 0.15s;
+}
+.new-chat-btn span { font-size: 16px; color: var(--blue); }
+.new-chat-btn:hover { border-color: var(--blue); color: var(--blue); }
+.history-title { padding: 0 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.chat-list .muted { padding: 0 6px; }
+.chat-item {
+  display: block;
+  width: 100%;
+  padding: 9px 10px 9px 12px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.chat-item:hover { background: rgba(20, 33, 61, 0.05); }
+.chat-item.active { background: var(--surface); border-left-color: var(--blue); box-shadow: var(--shadow); }
+.chat-item-title { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-item-meta { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Top of the open chat: the document and the delete button */
+.chat-top { display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.doc-icon { font-size: 18px; }
+.chat-top select { flex: 1; min-width: 0; max-width: 520px; padding: 8px 12px; font-size: 14px; }
+.chat-top select:disabled { background: var(--bg); color: var(--ink); opacity: 1; cursor: default; }
+.icon-btn {
+  margin-left: auto;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) { background: var(--red-soft); color: var(--red); }
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.chat-messages { flex: 1; overflow-y: auto; padding: 24px 28px; }
+
+/* Welcome screen of a new chat */
+.chat-welcome { max-width: 620px; margin: 40px auto 0; text-align: center; }
+.welcome-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  font-size: 26px;
+}
+.chat-welcome h3 { font-size: 20px; margin-bottom: 6px; }
+.chat-welcome .suggestions { justify-content: center; margin-top: 18px; }
+
+/* The question box at the bottom */
+.chat-form { padding: 12px 28px 14px; background: #fbfaf7; }
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s;
+}
+.composer:focus-within { border-color: var(--blue); }
+.composer input { flex: 1; min-width: 0; border: none; outline: none; background: none; padding: 8px 0; font: inherit; font-size: 14.5px; box-shadow: none; }
+.send-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.send-btn:hover:not(:disabled) { background: var(--blue-dark); }
+.send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Small "AI" circle next to each answer */
+.avatar {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  margin-right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.message.assistant .loading { padding: 6px 0; }
 
 .message { display: flex; margin-bottom: 16px; }
 .message.user { justify-content: flex-end; }
@@ -522,6 +655,23 @@ input:focus, select:focus, textarea:focus {
 .score-fill { height: 100%; background: var(--blue); border-radius: 999px; }
 .score-points { text-align: right; color: var(--muted); white-space: nowrap; }
 
+.filter-heading { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.check-row { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 4px 0 14px; cursor: pointer; }
+.check-row input { margin-top: 3px; }
+.empty-card { text-align: center; color: var(--muted); padding: 32px 20px; }
+.empty-card strong { display: block; color: var(--navy); margin-bottom: 6px; }
+
+/* Lawyers suggested by the AI under a chat answer (explanation.js) */
+.suggested-lawyers { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.suggested-lawyers > strong { color: var(--navy); font-size: 13px; }
+.suggested-lawyers .hint { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.mini-lawyers { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.mini-lawyer { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); font-size: 12.5px; line-height: 1.45; }
+.mini-lawyer h5 { margin: 0 0 2px; font-size: 13.5px; color: var(--navy); }
+.mini-lawyer .mini-score { float: right; font-weight: 700; color: var(--blue); }
+.mini-lawyer .muted { display: block; }
+.suggested-lawyers .see-all { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--blue); }
+
 /* ---------- 9. Module 4 – Case Tracking ---------- */
 .case-button {
   display: block;
@@ -580,6 +730,9 @@ input:focus, select:focus, textarea:focus {
 
 /* ---------- 10. Small screens (mobile) ---------- */
 @media (max-width: 900px) {
+  .chat-card { flex-direction: column; height: auto; }
+  .chat-history { width: auto; max-height: 220px; border-right: none; border-bottom: 1px solid var(--line); }
+  .chat-main { height: 560px; }
   .sidebar {
     position: fixed;
     left: 0;
@@ -600,3 +753,27 @@ input:focus, select:focus, textarea:focus {
   .bubble { max-width: 90%; }
   .footer { flex-direction: column; }
 }
+
+/* ---------- 11. Advocate and Admin pages (added with the three logins) ---------- */
+/* Links to the other login pages, under each login form */
+.role-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+
+/* One consultation request (advocate.html) */
+.request-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.request-item:last-child { border-bottom: none; }
+.request-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.request-message { margin: 8px 0 10px; font-size: 14px; background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.request-reply { font-size: 13px; color: var(--muted); }
+.request-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Tables on the admin page */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.data-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: none; }
+.btn-danger { background: var(--red-soft); color: var(--red); border-color: #f0c9c5; }
+
+/* "Request consultation" box on a lawyer card (lawyers.js) */
+.consult-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.consult-box textarea { margin-bottom: 8px; }

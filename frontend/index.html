@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login – Intelligent Legal Assistance</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
-<body>
+<body data-role="client">
   <div class="login-page">
 
     <!-- Left side: project name and the four modules -->
@@ -51,19 +51,27 @@
           </div>
           <div class="field">
             <label for="password">Password</label>
-            <input id="password" type="password" placeholder="Any password (demo)">
+            <input id="password" type="password" placeholder="Your password">
           </div>
           <p class="error-text" id="login-error"></p>
           <button type="submit" class="btn btn-primary btn-full" id="submit-button">Login</button>
         </form>
 
-        <div class="notice notice-warning" style="margin-top: 20px;">
-          Demo only: no real account is created and your password is not checked or saved.
+        <div class="notice notice-info" style="margin-top: 20px;">
+          Demo client account: demo@legal.in / demo1234
+        </div>
+
+        <!-- Links to the other two login pages (same design) -->
+        <div class="role-links">
+          <span class="muted small">Not a client?</span>
+          <a href="advocate-login.html" class="btn btn-light btn-small">⚖ Advocate login</a>
+          <a href="admin-login.html" class="btn btn-light btn-small">★ Admin login</a>
         </div>
       </div>
     </section>
   </div>
 
-  <script src="js/login.js"></script>
+  <script src="js/common.js?v=4"></script>
+  <script src="js/login.js?v=4"></script>
 </body>
 </html>
