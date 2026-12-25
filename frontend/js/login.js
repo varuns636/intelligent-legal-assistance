@@ -1,23 +1,15 @@
 /* =====================================================================
-   login.js — login for all three roles, and registration for clients
-   Used by three pages, which differ only in <body data-role="…">:
-     index.html           data-role="client"    (Login + Register tabs)
-     advocate-login.html  data-role="advocate"  (Login only)
-     admin-login.html     data-role="admin"     (Login only)
-   The server checks the password (hashed in SQLite) AND that the account
-   has this role, then sends back a token. We keep the token, name and
-   role in sessionStorage and open that role's first page.
+   login.js — DEMO login and registration (index.html)
+   No real account is created. We only save the user's name in
+   sessionStorage so the other pages can greet them.
    ===================================================================== */
 
-// Which login page this is: "client", "advocate" or "admin"
-const LOGIN_ROLE = document.body.dataset.role || "client";
-
-// "login" or "register" — which tab is showing (only clients can register)
+// "login" or "register" — which tab is showing
 let formMode = "login";
 
-// If someone is already logged in, go straight to their first page.
-if (getUserName() && getAuthToken()) {
-  window.location.href = HOME_PAGE[getUserRole()];
+// If the user is already logged in, go straight to the dashboard.
+if (sessionStorage.getItem("ila_user") && sessionStorage.getItem("ila_token")) {
+  window.location.href = "dashboard.html";
 }
 
 function showLoginForm() {
@@ -65,7 +57,7 @@ async function handleLogin(event) {
   }
 
   const endpoint = formMode === "register" ? "/api/auth/register" : "/api/auth/login";
-  const payload = formMode === "register" ? { name, email, password } : { email, password, role: LOGIN_ROLE };
+  const payload = formMode === "register" ? { name, email, password } : { email, password };
 
   try {
     const res = await fetch(endpoint, {
@@ -80,8 +72,7 @@ async function handleLogin(event) {
     }
     sessionStorage.setItem("ila_token", data.token);
     sessionStorage.setItem("ila_user", data.user.name);
-    sessionStorage.setItem("ila_role", data.user.role);
-    window.location.href = HOME_PAGE[data.user.role];
+    window.location.href = "dashboard.html";
   } catch (err) {
     errorBox.textContent = "Could not connect to the backend server.";
   }

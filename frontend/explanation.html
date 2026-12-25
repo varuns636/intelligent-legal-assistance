@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Explanation – Intelligent Legal Assistance</title>
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div class="app">
@@ -28,33 +28,20 @@
         </div>
 
         <div class="card chat-card">
-          <!-- LEFT: the chat history, like ChatGPT -->
-          <aside class="chat-history">
-            <button type="button" class="new-chat-btn" onclick="newChat()"><span>＋</span> New chat</button>
-            <div class="history-title">Recent chats</div>
-            <div class="chat-list" id="chat-list"></div>
-          </aside>
-
-          <!-- RIGHT: the open chat -->
-          <div class="chat-main">
-            <!-- Choose which document to ask about (only for a new chat) -->
-            <div class="chat-top">
-              <span class="doc-icon">📄</span>
-              <select id="document-select" aria-label="Document for this chat" onchange="changeDocument()" title="Pick a document. In a saved chat, this starts a new chat about it."></select>
-              <button type="button" class="icon-btn" id="delete-chat" onclick="deleteChat()" title="Delete this chat">🗑 Delete</button>
-            </div>
-
-            <!-- Messages appear here -->
-            <div class="chat-messages" id="chat-messages"></div>
-
-            <!-- Question box -->
-            <form class="chat-form" id="chat-form">
-              <div class="composer">
-                <input id="question-input" type="text" placeholder="Ask a legal question or a question about this document…" autocomplete="off">
-                <button type="submit" class="send-btn" id="ask-button" title="Ask">➤</button>
-              </div>
-            </form>
+          <!-- Choose which document to ask about -->
+          <div class="chat-top">
+            <label for="document-select">Document</label>
+            <select id="document-select" onchange="changeDocument()"></select>
           </div>
+
+          <!-- Messages appear here -->
+          <div class="chat-messages" id="chat-messages"></div>
+
+          <!-- Question box -->
+          <form class="chat-form" id="chat-form">
+            <input id="question-input" type="text" placeholder="Ask a legal question or a question about this document…" autocomplete="off">
+            <button type="submit" class="btn btn-primary" id="ask-button">Ask</button>
+          </form>
         </div>
       </main>
 
@@ -62,9 +49,9 @@
     </div>
   </div>
 
-  <script src="js/data.js?v=3"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/common.js?v=4"></script>
-  <script src="js/explanation.js?v=3"></script>
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/explanation.js"></script>
 </body>
 </html>

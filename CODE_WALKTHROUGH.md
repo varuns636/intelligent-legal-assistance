@@ -83,7 +83,8 @@ scoreExperience(lawyer)   // run it -> 45
 | `SAMPLE_DOCUMENTS` | 2 documents: `{ id, name, category, sizeBytes, uploadedAt }` |
 | `SAMPLE_EXTRACTIONS` | Sample text + details for `"FIR"` and `"Supporting document"` |
 | `SUGGESTED_QUESTIONS`, `SAMPLE_ANSWERS`, `GENERAL_FIR_ANSWER`, `SUPPORTING_DOCUMENT_ANSWER` | Module 2's pre-written answers with `keywords` and `sources` |
-| (lawyers) | Not here any more: the lawyers, categories and cities are in `backend/lawyer_data.py` |
+| `LAWYERS` | 7 fictional lawyers: `{ id, name, specializations, city, area, state, experienceYears, successScore }` |
+| `CASE_CATEGORIES`, `CITIES` | Dropdown options |
 
 **Function:** `daysFromNow(days, hour)` — a date N days from today, so sample hearings are always in the future.
 
@@ -205,47 +206,10 @@ Keywords: `section/law/bns` → legal sections · `who/people/accused/witness` �
 ---
 
 ### `lawyers.html` + `js/lawyers.js` — Module 3
-The page does **not** score lawyers itself. It asks the server, so the rules are written only once (`backend/scoring.py`).
+**Object:** `WEIGHTS = { specialization: 0.3, location: 0.25, experience: 0.2, success: 0.25 }`
 
-| Function | What it does |
+| Function | Rule (score 0–100) |
 |---|---|
-| `initLawyers()` | Gets the dropdown lists from `GET /api/lawyers/options`; reads `?category=&city=&area=` from the link (used by the AI chat) |
-| `fillAreas(selectedArea)` | Fills the area dropdown with the areas of the chosen city only |
-| `showRecommendations()` | Sends category, city, area, minimum experience and "only matching" to `GET /api/lawyers/recommend`, then draws the cards (or a "no lawyers match" message) |
-| `scoreRow(name, score, weight)` | HTML for one bar: `score × weight = points` |
-
-`requestNumber` makes sure an old, slow answer never replaces a newer one when the user changes filters quickly.
-
-### `backend/lawyer_data.py` and `backend/scoring.py` — Module 3 on the server
-| Name | What it is |
-|---|---|
-| `LAWYERS` | 32 fictional Karnataka lawyers: `(id, name, specializations, city, area, years, success score)`. `db.py` copies them into SQLite at every start |
-| `CASE_CATEGORIES`, `CITIES`, `NEARBY_CITIES`, `CITY_ALIASES` | Branches of law, cities with their areas, which cities are close, other spellings ("banglore") |
-| `score_specialization / score_location / score_experience / score_success` | The four rules (0–100 each) |
-| `calculate_lawyer_score(...)` | Applies the weights; rounds to 1 decimal |
-| `recommend(lawyers, category, city, area, min_experience, only_matching, limit)` | Applies the filters, scores every lawyer, sorts best first |
-
-### Chat history (Module 2), like ChatGPT
-| Where | What it does |
-|---|---|
-| `db.py` table `conversations` | One row per chat: user, document (`""` = general question), title (first question), last used time |
-| `db.py` table `chat_messages` | One row per message: chat id, role, text, sources, lawyers. Deleting a chat deletes its messages (`ON DELETE CASCADE`) |
-| `db.py` `create_chat_messages_table()` | Creates the table; moves chats from the older "one chat per document" version into conversations |
-| `POST /api/explain` | Takes `conversationId`; `""` creates a new chat from the first question. Saves the question and answer (errors are not saved) |
-| `GET /api/conversations` | The history list, most recently used first |
-| `GET /api/conversations/<id>` / `DELETE /api/conversations/<id>` | Open / delete one chat (only your own) |
-| `explanation.js` `loadChatList()`, `openChat()`, `newChat()`, `deleteChat()` | The list on the left and its buttons. The last open chat id is kept in `localStorage` so it reopens |
-| `server.py` `end_headers()` | Sends `Cache-Control: no-cache`, so the browser never keeps using an old copy of a page or script |
-
-### `backend/ai_explainer.py` — lawyer suggestions in the chat
-| Function | What it does |
-|---|---|
-| `should_suggest_lawyers(question, document)` | `"asked"` if the question mentions a lawyer/advocate, `"brief"` if it asks to explain the document, else `None` |
-| `find_case_category(question, document)` | A category named in the question wins; otherwise Gemma picks one (one-word answer) |
-| `find_location(text)` | Finds an area or city (also old spellings like Bangalore, Mysore) |
-| `suggest_lawyers(...)` | Runs `scoring.recommend(..., only_matching=True, limit=3)` |
-
----|---|
 | `scoreSpecialization(lawyer, category)` | `specializations[0]` matches → 100 · in the list → 60 · else 0 |
 | `scoreLocation(lawyer, city, state, area)` | Same city & area → 100 · same city → 80 · same state → 50 · else 0 |
 | `scoreExperience(lawyer)` | `Math.min(years, 20) * 5` |
@@ -298,9 +262,7 @@ One file, in 10 numbered sections (colours → layout → reusable pieces → ea
 
 **Is the AI real?** Not yet. PDF details and answers are sample data, clearly marked in the app. The backend will use PyMuPDF, Sentence Transformers, ChromaDB and Gemma (Ollama).
 
-**Is the lawyer score real?** Yes, the formula is calculated live on the server — on fictional sample lawyers and sample success scores.
-
-**Does the AI choose the lawyers?** No. The AI only decides the type of case. The ranking is the same transparent score as Module 3, so it can never invent a lawyer.
+**Is the lawyer score real?** Yes, the formula is calculated live — on fictional sample lawyers and sample success scores.
 
 **Where is the data stored?** In the browser's localStorage (keys start with `ila_`). The login name is in sessionStorage.
 

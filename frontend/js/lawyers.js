@@ -3,76 +3,70 @@
 
    Final Score = 0.3 × Specialization + 0.25 × Location + 0.2 × Experience + 0.25 × Success Score
    Every criterion is scored from 0 to 100. Simple rules, no machine learning.
-
-   The scoring is done by the SERVER (backend/scoring.py), so the rules are written in one place.
-   This page only:
-     1. gets the lists for the dropdowns   (GET /api/lawyers/options)
-     2. sends the user's choices           (GET /api/lawyers/recommend)
-     3. draws the ranked lawyers it gets back.
-   The page can be opened with choices already filled in, e.g. from the AI chat:
-     lawyers.html?category=Criminal&city=Bengaluru&area=Jayanagar
+   The same rules are written in Python in backend/scoring.py.
    ===================================================================== */
 
 requireLogin();
 renderLayout("lawyers", "Module 3 · Lawyer Recommendation");
 
-const categorySelect = document.getElementById("category");
-const citySelect = document.getElementById("city");
-const areaSelect = document.getElementById("area");
-const experienceSelect = document.getElementById("min-experience");
-const onlyMatchingBox = document.getElementById("only-matching");
+// The weight of each criterion (they add up to 1.0)
+const WEIGHTS = {
+  specialization: 0.3,
+  location: 0.25,
+  experience: 0.2,
+  success: 0.25
+};
 
-let cities = [];   // [{ city, areas: [...] }] from the server
-let weights = {};  // the weight of each criterion, from the server
-let requestNumber = 0; // used to ignore an old answer that arrives after a newer one
-let myRequests = [];   // this client's consultation requests (GET /api/consultations)
+// ---------- The four criterion scores (each 0–100) ----------
 
-// ---------- "Request consultation" (the advocate sees it on advocate.html) ----------
-// The newest request to this lawyer decides what the card shows.
-function consultationHtml(lawyer) {
-  const latest = myRequests.find((r) => r.lawyerId === lawyer.id);
-  if (latest && latest.status === "Pending") {
-    return `<div class="consult-box"><span class="badge badge-amber">Consultation requested · waiting for reply</span></div>`;
-  }
-  let status = "";
-  if (latest) {
-    const colour = latest.status === "Accepted" ? "badge-green" : "badge-red";
-    const reply = latest.reply ? ` — “${escapeHtml(latest.reply)}”` : "";
-    status = `<p class="small" style="margin-bottom: 8px;"><span class="badge ${colour}">${latest.status}</span>${reply}</p>`;
-  }
-  return `
-    <div class="consult-box">
-      ${status}
-      <button class="btn btn-light btn-small" onclick="toggleConsultForm('${lawyer.id}')">Request consultation</button>
-      <div class="hidden" id="consult-${lawyer.id}" style="margin-top: 10px;">
-        <textarea id="consult-text-${lawyer.id}" rows="3" placeholder="Describe your case in a few lines"></textarea>
-        <button class="btn btn-primary btn-small" onclick="sendConsultation('${lawyer.id}')">Send request</button>
-      </div>
-    </div>`;
+// 1. Specialization: 100 if it is the lawyer's main one, 60 if it is another one, else 0.
+function scoreSpecialization(lawyer, caseCategory) {
+  if (lawyer.specializations[0] === caseCategory) return 100;
+  if (lawyer.specializations.includes(caseCategory)) return 60;
+  return 0;
 }
 
-function toggleConsultForm(lawyerId) {
-  document.getElementById("consult-" + lawyerId).classList.toggle("hidden");
+// 2. Location: 100 same city and area, 80 same city, 50 same state, else 0.
+function scoreLocation(lawyer, city, state, area) {
+  if (lawyer.city === city) {
+    if (area !== "" && lawyer.area.toLowerCase() === area.toLowerCase()) return 100;
+    return 80;
+  }
+  if (lawyer.state === state) return 50;
+  return 0;
 }
 
-async function sendConsultation(lawyerId) {
-  const message = document.getElementById("consult-text-" + lawyerId).value.trim();
-  if (message.length < 10) {
-    showToast("Please describe your case (at least 10 characters).");
-    return;
-  }
-  try {
-    const data = await apiFetch("/api/consultations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lawyerId, caseCategory: categorySelect.value, message })
-    });
-    myRequests.unshift(data.request); // newest first
-    showToast("Request sent to " + data.request.lawyerName + ".");
-    showRecommendations();
-  } catch (err) {
-    showToast(err.message);
-  }
+// 3. Experience: 5 points per year, up to 100 at 20 years.  (9 years -> 45)
+function scoreExperience(lawyer) {
+  const years = Math.min(lawyer.experienceYears, 20);
+  return years * 5;
+}
+
+// 4. Success Score: taken directly from the (sample) data.
+function scoreSuccess(lawyer) {
+  return lawyer.successScore;
+}
+
+// Calculates all four scores and the final score for one lawyer.
+function calculateLawyerScore(lawyer, caseCategory, city, state, area) {
+  const specialization = scoreSpecialization(lawyer, caseCategory);
+  const location = scoreLocation(lawyer, city, state, area);
+  const experience = scoreExperience(lawyer);
+  const success = scoreSuccess(lawyer);
+
+  const finalScore =
+    WEIGHTS.specialization * specialization +
+    WEIGHTS.location * location +
+    WEIGHTS.experience * experience +
+    WEIGHTS.success * success;
+
+  return {
+    specialization: specialization,
+    location: location,
+    experience: experience,
+    success: success,
+    finalScore: Math.round(finalScore * 10) / 10 // round to 1 decimal place, e.g. 84.5
+  };
 }
 
 // ---------- Drawing one score bar ----------
@@ -86,47 +80,21 @@ function scoreRow(name, score, weight) {
     </div>`;
 }
 
-// ---------- The area dropdown shows only the areas of the chosen city ----------
-function fillAreas(selectedArea) {
-  const item = cities.find((c) => c.city === citySelect.value);
-  let html = `<option value="">Anywhere in ${escapeHtml(citySelect.value)}</option>`;
-  for (const area of item ? item.areas : []) {
-    html += `<option value="${escapeHtml(area)}">${escapeHtml(area)}</option>`;
-  }
-  areaSelect.innerHTML = html;
-  areaSelect.value = item && item.areas.includes(selectedArea) ? selectedArea : "";
-}
-
-// ---------- Ask the server for the ranked list and draw it ----------
+// ---------- Score every lawyer and show the ranked list ----------
 async function showRecommendations() {
-  const caseCategory = categorySelect.value;
-  const city = citySelect.value;
-  const area = areaSelect.value;
-  const minExperience = experienceSelect.value;
-  const onlyMatching = onlyMatchingBox.checked;
-  const thisRequest = ++requestNumber;
+  const caseCategory = document.getElementById("category").value;
+  const city = document.getElementById("city").value;
+  const area = document.getElementById("area").value.trim();
 
   try {
-    const params = new URLSearchParams({
-      category: caseCategory, city, area, minExperience, onlyMatching: onlyMatching ? "1" : "0"
-    });
+    const params = new URLSearchParams({ category: caseCategory, city, area });
     const data = await apiFetch("/api/lawyers/recommend?" + params.toString());
-    if (thisRequest !== requestNumber) return; // the user changed something meanwhile
     const results = data.results || [];
 
-    const place = area !== "" ? area + ", " + city : city;
-    const word = results.length === 1 ? "lawyer" : "lawyers";
+    let place = city;
+    if (area !== "") place = area + ", " + city;
     document.getElementById("result-summary").innerHTML =
-      `${results.length} ${word} ranked for a <strong>${escapeHtml(caseCategory)}</strong> case near <strong>${escapeHtml(place)}</strong>`;
-
-    if (results.length === 0) {
-      document.getElementById("lawyer-list").innerHTML = `
-        <div class="card empty-card">
-          <strong>No lawyers match these filters.</strong>
-          Try a lower minimum experience, or untick "Only lawyers who handle this case category".
-        </div>`;
-      return;
-    }
+      `${results.length} lawyers ranked for a <strong>${escapeHtml(caseCategory)}</strong> case near <strong>${escapeHtml(place)}</strong>`;
 
     let html = "";
     results.forEach(function (result, index) {
@@ -135,9 +103,8 @@ async function showRecommendations() {
 
       let tags = "";
       lawyer.specializations.forEach(function (specialization, i) {
-        const highlight = specialization === caseCategory ? "badge-blue" : "badge-grey";
-        const label = i === 0 ? specialization + " (main)" : specialization;
-        tags += `<span class="badge ${highlight}">${escapeHtml(label)}</span>`;
+        if (i === 0) tags += `<span class="badge badge-blue">${escapeHtml(specialization)} (main)</span>`;
+        else tags += `<span class="badge badge-grey">${escapeHtml(specialization)}</span>`;
       });
 
       html += `
@@ -151,11 +118,10 @@ async function showRecommendations() {
               <span>💼 ${lawyer.experienceYears} years experience</span>
               <span>⭐ Success Score ${lawyer.successScore}/100</span>
             </div>
-            ${scoreRow("Specialization", score.specialization, weights.specialization)}
-            ${scoreRow("Location", score.location, weights.location)}
-            ${scoreRow("Experience", score.experience, weights.experience)}
-            ${scoreRow("Success Score", score.success, weights.success)}
-            ${consultationHtml(lawyer)}
+            ${scoreRow("Specialization", score.specialization, WEIGHTS.specialization)}
+            ${scoreRow("Location", score.location, WEIGHTS.location)}
+            ${scoreRow("Experience", score.experience, WEIGHTS.experience)}
+            ${scoreRow("Success Score", score.success, WEIGHTS.success)}
           </div>
           <div class="score-circle">
             <strong>${score.finalScore.toFixed(1)}</strong>
@@ -169,46 +135,18 @@ async function showRecommendations() {
   }
 }
 
-// ---------- When the page opens ----------
-async function initLawyers() {
-  try {
-    const options = await apiFetch("/api/lawyers/options");
-    myRequests = (await apiFetch("/api/consultations")).requests;
-    cities = options.cities;
-    weights = options.weights;
-
-    categorySelect.innerHTML = options.categories
-      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    citySelect.innerHTML = cities
-      .map((c) => `<option value="${escapeHtml(c.city)}">${escapeHtml(c.city)}, ${escapeHtml(options.state)}</option>`).join("");
-
-    // Choices passed in the link (from the AI chat), if any.
-    const urlParams = new URLSearchParams(window.location.search);
-    if (options.categories.includes(urlParams.get("category"))) categorySelect.value = urlParams.get("category");
-    if (cities.some((c) => c.city === urlParams.get("city"))) citySelect.value = urlParams.get("city");
-    fillAreas(urlParams.get("area") || "");
-  } catch (err) {
-    showToast(err.message);
-    return;
-  }
-  showRecommendations();
+// ---------- Fill the dropdowns ----------
+for (const category of CASE_CATEGORIES) {
+  document.getElementById("category").innerHTML += `<option>${category}</option>`;
+}
+for (const item of CITIES) {
+  document.getElementById("city").innerHTML += `<option value="${item.city}">${item.city}, ${item.state}</option>`;
 }
 
 // Update the list straight away whenever the user changes something.
-categorySelect.addEventListener("change", showRecommendations);
-citySelect.addEventListener("change", function () {
-  fillAreas(""); // the old area belongs to the old city
-  showRecommendations();
-});
-areaSelect.addEventListener("change", showRecommendations);
-experienceSelect.addEventListener("change", showRecommendations);
-onlyMatchingBox.addEventListener("change", showRecommendations);
+document.getElementById("category").addEventListener("change", showRecommendations);
+document.getElementById("city").addEventListener("change", showRecommendations);
+document.getElementById("area").addEventListener("input", showRecommendations);
 
-document.getElementById("reset-filters").addEventListener("click", function () {
-  experienceSelect.value = "0";
-  onlyMatchingBox.checked = true;
-  areaSelect.value = "";
-  showRecommendations();
-});
-
-initLawyers();
+// ---------- When the page opens ----------
+showRecommendations();

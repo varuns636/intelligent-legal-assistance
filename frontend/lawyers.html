@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lawyer Recommendation – Intelligent Legal Assistance</title>
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div class="app">
@@ -33,25 +33,8 @@
               </div>
               <div class="field">
                 <label for="area">Preferred area <span class="optional">(optional)</span></label>
-                <select id="area"></select>
+                <input id="area" type="text" placeholder="e.g. Jayanagar">
               </div>
-
-              <h3 class="filter-heading">Filters</h3>
-              <div class="field">
-                <label for="min-experience">Minimum experience</label>
-                <select id="min-experience">
-                  <option value="0">Any experience</option>
-                  <option value="5">5+ years</option>
-                  <option value="10">10+ years</option>
-                  <option value="15">15+ years</option>
-                  <option value="20">20+ years</option>
-                </select>
-              </div>
-              <label class="check-row">
-                <input type="checkbox" id="only-matching" checked>
-                Only lawyers who handle this case category
-              </label>
-              <button type="button" class="btn btn-light btn-full" id="reset-filters">Reset filters</button>
             </div>
           </div>
 
@@ -67,9 +50,9 @@
     </div>
   </div>
 
-  <script src="js/data.js?v=3"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/common.js?v=4"></script>
-  <script src="js/lawyers.js?v=4"></script>
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/lawyers.js"></script>
 </body>
 </html>
