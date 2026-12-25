@@ -6,13 +6,8 @@
    ===================================================================== */
 
 // ---------------- Login ----------------
-// After login we keep the name, the token (proof of login, from the server) and the role in
-// sessionStorage (like localStorage, but cleared when the tab is closed).
-// There are three roles (kinds of account): client, advocate and admin.
-
-// The first page of each role, and its login page.
-const HOME_PAGE = { client: "dashboard.html", advocate: "advocate.html", admin: "admin.html" };
-const LOGIN_PAGE = { client: "index.html", advocate: "advocate-login.html", admin: "admin-login.html" };
+// DEMO login: we only remember the user's name in sessionStorage
+// (sessionStorage is like localStorage, but it is cleared when the tab is closed).
 
 function getUserName() {
   return sessionStorage.getItem("ila_user") || "";
@@ -22,26 +17,10 @@ function getAuthToken() {
   return sessionStorage.getItem("ila_token") || "";
 }
 
-function getUserRole() {
-  return sessionStorage.getItem("ila_role") || "client";
-}
-
-function clearLogin() {
-  sessionStorage.removeItem("ila_user");
-  sessionStorage.removeItem("ila_token");
-  sessionStorage.removeItem("ila_role");
-}
-
-// Call this at the top of every protected page, with the role the page is for.
-// Nobody logged in -> that role's login page. Wrong role -> the user's own first page.
-// (The server checks the role again on every request, so this is only for convenience.)
-function requireLogin(role = "client") {
+// Call this at the top of every protected page. If nobody is logged in, go to the login page.
+function requireLogin() {
   if (getUserName() === "" || getAuthToken() === "") {
-    window.location.href = LOGIN_PAGE[role];
-    return;
-  }
-  if (getUserRole() !== role) {
-    window.location.href = HOME_PAGE[getUserRole()];
+    window.location.href = "index.html";
   }
 }
 
@@ -53,9 +32,9 @@ async function apiFetch(path, options = {}) {
   }
   const response = await fetch(path, { ...options, headers });
   if (response.status === 401) {
-    const role = getUserRole();
-    clearLogin();
-    window.location.href = LOGIN_PAGE[role];
+    sessionStorage.removeItem("ila_user");
+    sessionStorage.removeItem("ila_token");
+    window.location.href = "index.html";
     throw new Error("Session expired. Please log in again.");
   }
   const data = await response.json().catch(() => ({}));
@@ -74,38 +53,28 @@ async function logout() {
   } catch (err) {
     // ignore network errors on logout
   }
-  const role = getUserRole();
-  clearLogin();
-  window.location.href = LOGIN_PAGE[role];
+  sessionStorage.removeItem("ila_user");
+  sessionStorage.removeItem("ila_token");
+  window.location.href = "index.html";
 }
 
 // ---------------- Layout (sidebar, top bar, footer) ----------------
 
-// The menu of each role. The sidebar is built from these lists, so they are written only once.
-const MENU_BY_ROLE = {
-  client: [
-    { page: "dashboard",   link: "dashboard.html",   label: "Dashboard",             icon: "⌂" },
-    { page: "documents",   link: "documents.html",   label: "Document Upload",       icon: "1" },
-    { page: "explanation", link: "explanation.html", label: "AI Explanation",        icon: "2" },
-    { page: "lawyers",     link: "lawyers.html",     label: "Lawyer Recommendation", icon: "3" },
-    { page: "cases",       link: "cases.html",       label: "Case Tracking",         icon: "4" }
-  ],
-  advocate: [
-    { page: "advocate", link: "advocate.html", label: "Advocate Dashboard", icon: "⚖" }
-  ],
-  admin: [
-    { page: "admin", link: "admin.html", label: "Admin Dashboard", icon: "★" }
-  ]
-};
-const ROLE_LABEL = { client: "Client", advocate: "Advocate", admin: "Admin" };
+// The menu. The sidebar is built from this list, so it is written only once.
+const MENU_ITEMS = [
+  { page: "dashboard",   link: "dashboard.html",   label: "Dashboard",             icon: "⌂" },
+  { page: "documents",   link: "documents.html",   label: "Document Upload",       icon: "1" },
+  { page: "explanation", link: "explanation.html", label: "AI Explanation",        icon: "2" },
+  { page: "lawyers",     link: "lawyers.html",     label: "Lawyer Recommendation", icon: "3" },
+  { page: "cases",       link: "cases.html",       label: "Case Tracking",         icon: "4" }
+];
 
 // Fills the empty <aside id="sidebar">, <header id="topbar"> and <footer id="footer"> of a page.
 // activePage = which menu item to highlight, e.g. "lawyers".
 function renderLayout(activePage, pageTitle) {
   // 1. Sidebar
   let menuHtml = "";
-  const role = getUserRole();
-  for (const item of MENU_BY_ROLE[role]) {
+  for (const item of MENU_ITEMS) {
     const activeClass = item.page === activePage ? "active" : "";
     menuHtml += `
       <a href="${item.link}" class="${activeClass}">
@@ -133,17 +102,14 @@ function renderLayout(activePage, pageTitle) {
     <div class="user-chip">
       <div class="avatar">${escapeHtml(userName.charAt(0).toUpperCase())}</div>
       <span class="user-name">${escapeHtml(userName)}</span>
-      <span class="badge badge-grey">${ROLE_LABEL[role]}</span>
     </div>
     <button class="btn btn-light btn-small" onclick="logout()">Log out</button>
   `;
 
   // 3. Footer
-  // "Reset demo data" is only for clients: it resets the client's own cases and documents.
-  const resetLink = role === "client" ? `<a href="#" onclick="resetDemoData(); return false;">Reset demo data</a>` : "";
   document.getElementById("footer").innerHTML = `
     <span>Information here is general and is not a substitute for advice from a qualified lawyer.</span>
-    ${resetLink}
+    <a href="#" onclick="resetDemoData(); return false;">Reset demo data</a>
   `;
 }
 
